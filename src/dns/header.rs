@@ -1,7 +1,7 @@
 use crate::dns::buffer::PacketBuffer;
 use crate::error::ParseError;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Header {
     pub id: u16,
     pub response: bool,
