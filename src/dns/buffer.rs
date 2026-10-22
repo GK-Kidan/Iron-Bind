@@ -64,7 +64,9 @@ impl<'a> PacketBuffer<'a> {
             let len = self.at(pos)?;
 
             if len == 0 {
-                self.pos = pos + 1;
+                if !jumped {
+                    self.pos = pos + 1;
+                }
                 return Ok(Name { labels });
             }
 
@@ -102,5 +104,9 @@ impl<'a> PacketBuffer<'a> {
             pos,
             len: self.buf.len(),
         })
+    }
+
+    pub fn pos(&self) -> usize {
+        self.pos
     }
 }

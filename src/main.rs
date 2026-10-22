@@ -3,6 +3,8 @@ mod error;
 
 use dns::buffer::PacketBuffer;
 use dns::header::Header;
+use dns::question::Question;
+use dns::record::Record;
 
 const RESPONSE: [u8; 61] = [
     0x00, 0x02, 0x81, 0x80, 0x00, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, b'e', b'x', b'a',
@@ -14,13 +16,14 @@ const RESPONSE: [u8; 61] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut buf = PacketBuffer::new(&RESPONSE);
     let header = Header::parse(&mut buf)?;
-    let qname = buf.read_name()?;
-    let _qtype = buf.read_u16()?;
-    let _qclass = buf.read_u16()?;
-    let aname = buf.read_name()?;
-    println!("question: {:?}", qname);
-    println!("answer:   {:?}", aname);
-    println!("ancount:  {}", header.ancount);
+    println!("after header:   {}", buf.pos());
+
+    let question = Question::parse(&mut buf)?;
+    println!("after question: {}", buf.pos());
+
+    let r = Record::parse(&mut buf)?;
+    println!("after record:   {}", buf.pos());
+    println!("{:#?}", r);
 
     Ok(())
 }

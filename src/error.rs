@@ -1,3 +1,5 @@
+use core::error;
+
 #[derive(Debug, thiserror::Error)]
 pub enum ParseError {
     #[error("read past end of packet at offset {pos} (packet is {len} bytes)")]
@@ -8,4 +10,7 @@ pub enum ParseError {
 
     #[error("label is not valid UTF-8")]
     InvalidLabel,
+
+    #[error("malformed record data")]
+    Malformed,
 }
