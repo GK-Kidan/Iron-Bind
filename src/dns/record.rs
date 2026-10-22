@@ -114,6 +114,9 @@ impl Record {
                 w.write_u16(*rtype);
                 w.write_u16(1);
                 w.write_u32(*ttl);
+                if rdata.len() > u16::MAX as usize {
+                    return Err(ParseError::Malformed);
+                }
                 w.write_u16(rdata.len() as u16);
                 w.write_bytes(rdata);
             }

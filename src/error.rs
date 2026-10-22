@@ -15,3 +15,12 @@ pub enum ParseError {
     #[error("label too long: {len} bytes (max 63)")]
     LabelTooLong { len: usize },
 }
+
+#[derive(Debug, thiserror::Error)]
+pub enum ServerError {
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("parse error: {0}")]
+    Parse(#[from] ParseError),
+}
