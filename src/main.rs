@@ -1,8 +1,5 @@
-mod dns;
-mod error;
-
-use dns::buffer::PacketBuffer;
-use dns::message::Message;
+use iron_bind::dns::buffer::PacketBuffer;
+use iron_bind::dns::message::Message;
 
 const RESPONSE: [u8; 61] = [
     0x00, 0x02, 0x81, 0x80, 0x00, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x07, b'e', b'x', b'a',
@@ -13,9 +10,6 @@ const RESPONSE: [u8; 61] = [
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut buf = PacketBuffer::new(&RESPONSE);
-    let msg = Message::parse(&mut buf)?;
-    println!("{:#?}", msg);
+    println!("{:#?}", (Message::parse(&mut buf)?));
     Ok(())
 }
-
-// cargo run --bin iron-bind
