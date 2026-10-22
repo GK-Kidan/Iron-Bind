@@ -1,4 +1,5 @@
 use crate::dns::buffer::PacketBuffer;
+use crate::dns::writer::PacketWriter;
 use crate::error::ParseError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,5 +48,34 @@ impl Header {
             nscount,
             arcount,
         })
+    }
+
+    pub fn write(&self, w: &mut PacketWriter) {
+        w.write_u16(self.id);
+
+        let mut flags: u16 = 0;
+        if self.response {
+            flags |= 1 << 15;
+        }
+        flags |= (self.opcode as u16 & 0x0F) << 11;
+        if self.authoritative {
+            flags |= 1 << 10;
+        }
+        if self.truncated {
+            flags |= 1 << 9;
+        }
+        if self.recursion_desired {
+            flags |= 1 << 8;
+        }
+        if self.recursion_available {
+            flags |= 1 << 7;
+        }
+        flags |= self.rcode as u16 & 0x0F;
+        w.write_u16(flags);
+
+        w.write_u16(self.qdcount);
+        w.write_u16(self.ancount);
+        w.write_u16(self.nscount);
+        w.write_u16(self.arcount);
     }
 }

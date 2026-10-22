@@ -13,4 +13,7 @@ pub enum ParseError {
 
     #[error("malformed record data")]
     Malformed,
+
+    #[error("label too long: {len} bytes (max 63)")]
+    LabelTooLong { len: usize },
 }

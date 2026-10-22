@@ -2,6 +2,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::dns::buffer::PacketBuffer;
 use crate::dns::name::Name;
+use crate::dns::writer::PacketWriter;
 use crate::error::ParseError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -67,5 +68,56 @@ impl Record {
                 })
             }
         }
+    }
+
+    pub fn write(&self, w: &mut PacketWriter) -> Result<(), ParseError> {
+        match self {
+            Record::A { name, ttl, addr } => {
+                name.write(w)?;
+                w.write_u16(1);
+                w.write_u16(1);
+                w.write_u32(*ttl);
+                w.write_u16(4);
+                w.write_bytes(&addr.octets());
+            }
+
+            Record::Aaaa { name, ttl, addr } => {
+                name.write(w)?;
+                w.write_u16(28);
+                w.write_u16(1);
+                w.write_u32(*ttl);
+                w.write_u16(16);
+                w.write_bytes(&addr.octets());
+            }
+
+            Record::Cname { name, ttl, target } => {
+                name.write(w)?;
+                w.write_u16(5);
+                w.write_u16(1);
+                w.write_u32(*ttl);
+
+                let len_pos = w.len();
+                w.write_u16(0);
+                let start = w.len();
+                target.write(w)?;
+                let rdlength = (w.len() - start) as u16;
+                w.patch_u16(len_pos, rdlength);
+            }
+
+            Record::Unknown {
+                name,
+                ttl,
+                rtype,
+                rdata,
+            } => {
+                name.write(w)?;
+                w.write_u16(*rtype);
+                w.write_u16(1);
+                w.write_u32(*ttl);
+                w.write_u16(rdata.len() as u16);
+                w.write_bytes(rdata);
+            }
+        }
+        Ok(())
     }
 }
