@@ -19,3 +19,9 @@ path = "fuzz_targets/parse_message.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "round_trip"
+path = "fuzz_targets/round_trip.rs"
+test = false
+doc = false
