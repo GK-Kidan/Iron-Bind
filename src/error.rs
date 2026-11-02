@@ -23,4 +23,7 @@ pub enum ServerError {
 
     #[error("parse error: {0}")]
     Parse(#[from] ParseError),
+
+    #[error("upstream response did not match the query")]
+    ResponseMismatch,
 }

@@ -1,5 +1,9 @@
 use std::net::Ipv4Addr;
+use std::net::SocketAddr;
 use std::net::UdpSocket;
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
 
 use crate::dns::buffer::PacketBuffer;
 use crate::dns::message::Message;
@@ -7,20 +11,21 @@ use crate::dns::name::Name;
 use crate::dns::record::Record;
 use crate::error::ServerError;
 
-pub fn run() -> Result<(), ServerError> {
-    let socket = UdpSocket::bind("0.0.0.0:5354")?;
+pub fn run(port: u16) -> Result<(), ServerError> {
+    let socket = Arc::new(UdpSocket::bind(("0.0.0.0", port))?);
     let mut buf = [0u8; 512];
 
     loop {
         let (len, src) = socket.recv_from(&mut buf)?;
-        println!("{} bytes from {}", len, src);
+        let data = buf[..len].to_vec();
+        let sock = Arc::clone(&socket);
 
-        match handle_query(&buf[..len]) {
+        thread::spawn(move || match handle_query(&data) {
             Ok(response) => {
-                let _ = socket.send_to(&response, src);
+                let _ = sock.send_to(&response, src);
             }
             Err(e) => eprintln!("Bad query from {src}: {e}"),
-        }
+        });
     }
 }
 
@@ -37,34 +42,90 @@ fn handle_query(data: &[u8]) -> Result<Vec<u8>, ServerError> {
     let mut pb = PacketBuffer::new(data);
     let request = Message::parse(&mut pb)?;
 
-    let mut header = request.header.clone();
-    header.response = true;
-    header.recursion_available = false;
-    header.authoritative = true;
+    let q = match request.questions.first() {
+        Some(q) => q,
+        None => return Err(ServerError::ResponseMismatch),
+    };
 
-    let mut answers = Vec::new();
+    if q.qtype == 1 && q.qclass == 1 {
+        if let Some(addr) = lookup(&q.name) {
+            let mut header = request.header.clone();
+            header.response = true;
+            header.recursion_available = true;
+            header.authoritative = true;
 
-    if let Some(q) = request.questions.first() {
-        if q.qtype == 1 && q.qclass == 1 {
-            if let Some(addr) = lookup(&q.name) {
-                answers.push(Record::A {
+            let response = Message {
+                header,
+                questions: request.questions.clone(),
+                answers: vec![Record::A {
                     name: q.name.clone(),
                     ttl: 300,
                     addr,
-                });
-            } else {
-                header.rcode = 3
-            }
+                }],
+                authorities: Vec::new(),
+                additionals: Vec::new(),
+            };
+            return Ok(response.serialise()?);
         }
     }
+
+    let upstream: SocketAddr = "1.1.1.1:53".parse().unwrap();
+    let mut response = match forward(&request, upstream) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("upstream failed: {e}");
+            return Ok(servfail(&request)?);
+        }
+    };
+
+    response.header.recursion_available = true;
+    response.header.authoritative = false;
+    Ok(response.serialise()?)
+}
+
+fn forward(request: &Message, upstream: SocketAddr) -> Result<Message, ServerError> {
+    let sock = UdpSocket::bind("0.0.0.0:0")?;
+    sock.set_read_timeout(Some(Duration::from_secs(3)))?;
+
+    let client_id = request.header.id;
+
+    let mut outgoing = request.clone();
+    outgoing.header.id = rand::random::<u16>();
+
+    let query_id = outgoing.header.id;
+
+    let bytes = outgoing.serialise()?;
+    sock.send_to(&bytes, upstream)?;
+
+    let mut buf = [0u8; 512];
+    let (len, _) = sock.recv_from(&mut buf)?;
+
+    let mut pb = PacketBuffer::new(&buf[..len]);
+    let mut response = Message::parse(&mut pb)?;
+
+    if response.header.id != query_id {
+        return Err(ServerError::ResponseMismatch);
+    }
+    if response.questions != request.questions {
+        return Err(ServerError::ResponseMismatch);
+    }
+    response.header.id = client_id;
+    Ok(response)
+}
+
+fn servfail(request: &Message) -> Result<Vec<u8>, ServerError> {
+    let mut header = request.header.clone();
+    header.response = true;
+    header.recursion_available = true;
+    header.authoritative = false;
+    header.rcode = 2;
 
     let response = Message {
         header,
         questions: request.questions.clone(),
-        answers,
+        answers: Vec::new(),
         authorities: Vec::new(),
         additionals: Vec::new(),
     };
-
     Ok(response.serialise()?)
 }

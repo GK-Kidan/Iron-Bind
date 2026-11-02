@@ -8,6 +8,10 @@ const RESPONSE: [u8; 61] = [
 */
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    iron_bind::server::udp::run()?;
+    let port: u16 = std::env::args()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(5354);
+    iron_bind::server::udp::run(port)?;
     Ok(())
 }
