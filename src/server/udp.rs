@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use crate::cache::{Cache, Key};
 use crate::dns::buffer::PacketBuffer;
 use crate::dns::message::Message;
 use crate::dns::name::Name;
@@ -13,14 +14,16 @@ use crate::error::ServerError;
 
 pub fn run(port: u16) -> Result<(), ServerError> {
     let socket = Arc::new(UdpSocket::bind(("0.0.0.0", port))?);
+    let cache = Arc::new(Cache::new());
     let mut buf = [0u8; 512];
 
     loop {
         let (len, src) = socket.recv_from(&mut buf)?;
         let data = buf[..len].to_vec();
         let sock = Arc::clone(&socket);
+        let cache = Arc::clone(&cache);
 
-        thread::spawn(move || match handle_query(&data) {
+        thread::spawn(move || match handle_query(&data, &cache) {
             Ok(response) => {
                 let _ = sock.send_to(&response, src);
             }
@@ -38,13 +41,19 @@ fn lookup(name: &Name) -> Option<Ipv4Addr> {
     }
 }
 
-fn handle_query(data: &[u8]) -> Result<Vec<u8>, ServerError> {
+fn handle_query(data: &[u8], cache: &Cache) -> Result<Vec<u8>, ServerError> {
     let mut pb = PacketBuffer::new(data);
     let request = Message::parse(&mut pb)?;
 
     let q = match request.questions.first() {
         Some(q) => q,
         None => return Err(ServerError::ResponseMismatch),
+    };
+
+    let key = Key {
+        name: q.name.clone(),
+        qtype: q.qtype,
+        qclass: q.qclass,
     };
 
     if q.qtype == 1 && q.qclass == 1 {
@@ -67,6 +76,22 @@ fn handle_query(data: &[u8]) -> Result<Vec<u8>, ServerError> {
             };
             return Ok(response.serialise()?);
         }
+
+        if let Some(records) = cache.get(&key) {
+            let mut header = request.header.clone();
+            header.response = true;
+            header.recursion_available = true;
+            header.authoritative = false;
+
+            let response = Message {
+                header,
+                questions: request.questions.clone(),
+                answers: records,
+                authorities: Vec::new(),
+                additionals: Vec::new(),
+            };
+            return Ok(response.serialise()?);
+        }
     }
 
     let upstream: SocketAddr = "1.1.1.1:53".parse().unwrap();
@@ -80,6 +105,11 @@ fn handle_query(data: &[u8]) -> Result<Vec<u8>, ServerError> {
 
     response.header.recursion_available = true;
     response.header.authoritative = false;
+
+    if response.header.rcode == 0 && !response.answers.is_empty() {
+        cache.insert(key, response.answers.clone());
+    }
+
     Ok(response.serialise()?)
 }
 

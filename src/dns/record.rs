@@ -31,6 +31,24 @@ pub enum Record {
 }
 
 impl Record {
+    pub fn ttl(r: &Record) -> u32 {
+        match r {
+            Record::A { ttl, .. } => *ttl,
+            Record::Aaaa { ttl, .. } => *ttl,
+            Record::Cname { ttl, .. } => *ttl,
+            Record::Unknown { ttl, .. } => *ttl,
+        }
+    }
+
+    pub fn set_ttl(&mut self, new: u32) {
+        match self {
+            Record::A { ttl, .. } => *ttl = new,
+            Record::Aaaa { ttl, .. } => *ttl = new,
+            Record::Cname { ttl, .. } => *ttl = new,
+            Record::Unknown { ttl, .. } => *ttl = new,
+        }
+    }
+
     pub fn parse(buf: &mut PacketBuffer) -> Result<Record, ParseError> {
         let name = buf.read_name()?;
         let rtype = buf.read_u16()?;
