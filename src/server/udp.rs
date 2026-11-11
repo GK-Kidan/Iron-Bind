@@ -76,22 +76,22 @@ fn handle_query(data: &[u8], cache: &Cache) -> Result<Vec<u8>, ServerError> {
             };
             return Ok(response.serialise()?);
         }
+    }
 
-        if let Some(records) = cache.get(&key) {
-            let mut header = request.header.clone();
-            header.response = true;
-            header.recursion_available = true;
-            header.authoritative = false;
+    if let Some(records) = cache.get(&key) {
+        let mut header = request.header.clone();
+        header.response = true;
+        header.recursion_available = true;
+        header.authoritative = false;
 
-            let response = Message {
-                header,
-                questions: request.questions.clone(),
-                answers: records,
-                authorities: Vec::new(),
-                additionals: Vec::new(),
-            };
-            return Ok(response.serialise()?);
-        }
+        let response = Message {
+            header,
+            questions: request.questions.clone(),
+            answers: records,
+            authorities: Vec::new(),
+            additionals: Vec::new(),
+        };
+        return Ok(response.serialise()?);
     }
 
     let upstream: SocketAddr = "1.1.1.1:53".parse().unwrap();

@@ -6,12 +6,21 @@ const RESPONSE: [u8; 61] = [
     0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x6b, 0x00, 0x04, 0x68, 0x14, 0x17, 0x9a,
 ];
 */
+use iron_bind::dns::name::Name;
+use iron_bind::dns::question::Question;
+use iron_bind::resolver::recursive::resolve_recursive;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let port: u16 = std::env::args()
-        .nth(1)
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(5354);
-    iron_bind::server::udp::run(port)?;
+    let q = Question {
+        name: Name {
+            labels: vec!["example".into(), "com".into()],
+        },
+        qtype: 1,
+        qclass: 1,
+    };
+
+    let r = resolve_recursive(&q, 0)?;
+    println!("{:#?}", r);
+
     Ok(())
 }

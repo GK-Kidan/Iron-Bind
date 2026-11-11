@@ -26,4 +26,13 @@ pub enum ServerError {
 
     #[error("upstream response did not match the query")]
     ResponseMismatch,
+
+    #[error("server depth limit reached")]
+    TooDeep,
+
+    #[error("no available servers")]
+    NoServers,
+
+    #[error("no glue found")]
+    NoGlue,
 }

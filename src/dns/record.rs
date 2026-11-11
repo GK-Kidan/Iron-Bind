@@ -28,6 +28,11 @@ pub enum Record {
         rtype: u16,
         rdata: Vec<u8>,
     },
+    Ns {
+        name: Name,
+        ttl: u32,
+        host: Name,
+    },
 }
 
 impl Record {
@@ -37,6 +42,7 @@ impl Record {
             Record::Aaaa { ttl, .. } => *ttl,
             Record::Cname { ttl, .. } => *ttl,
             Record::Unknown { ttl, .. } => *ttl,
+            Record::Ns { ttl, .. } => *ttl,
         }
     }
 
@@ -46,6 +52,7 @@ impl Record {
             Record::Aaaa { ttl, .. } => *ttl = new,
             Record::Cname { ttl, .. } => *ttl = new,
             Record::Unknown { ttl, .. } => *ttl = new,
+            Record::Ns { ttl, .. } => *ttl = new,
         }
     }
 
@@ -60,6 +67,11 @@ impl Record {
             1 => {
                 let addr = Ipv4Addr::from(buf.read_u32()?);
                 Ok(Record::A { name, ttl, addr })
+            }
+
+            2 => {
+                let host = buf.read_name()?;
+                Ok(Record::Ns { name, ttl, host })
             }
 
             28 => {
@@ -137,6 +149,20 @@ impl Record {
                 }
                 w.write_u16(rdata.len() as u16);
                 w.write_bytes(rdata);
+            }
+
+            Record::Ns { name, ttl, host } => {
+                name.write(w)?;
+                w.write_u16(2);
+                w.write_u16(1);
+                w.write_u32(*ttl);
+
+                let len_pos = w.len();
+                w.write_u16(0);
+                let start = w.len();
+                host.write(w)?;
+                let rdlength = (w.len() - start) as u16;
+                w.patch_u16(len_pos, rdlength);
             }
         }
         Ok(())
