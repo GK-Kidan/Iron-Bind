@@ -26,6 +26,7 @@ pub enum Record {
         name: Name,
         ttl: u32,
         rtype: u16,
+        class: u16,
         rdata: Vec<u8>,
     },
     Ns {
@@ -59,7 +60,7 @@ impl Record {
     pub fn parse(buf: &mut PacketBuffer) -> Result<Record, ParseError> {
         let name = buf.read_name()?;
         let rtype = buf.read_u16()?;
-        let _class = buf.read_u16()?;
+        let class = buf.read_u16()?;
         let ttl = buf.read_u32()?;
         let rdlength = buf.read_u16()? as usize;
 
@@ -94,6 +95,7 @@ impl Record {
                     name,
                     ttl,
                     rtype,
+                    class,
                     rdata,
                 })
             }
@@ -138,11 +140,12 @@ impl Record {
                 name,
                 ttl,
                 rtype,
+                class,
                 rdata,
             } => {
                 name.write(w)?;
                 w.write_u16(*rtype);
-                w.write_u16(1);
+                w.write_u16(*class);
                 w.write_u32(*ttl);
                 if rdata.len() > u16::MAX as usize {
                     return Err(ParseError::Malformed);
