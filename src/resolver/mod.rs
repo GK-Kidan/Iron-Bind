@@ -1,3 +1,4 @@
+pub mod forward;
 pub mod recursive;
 
 use crate::dns::message::Message;

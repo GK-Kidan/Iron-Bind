@@ -1,0 +1,8 @@
+port = 5354
+mode = "forward"
+upstream = ["1.1.1.1:53"]
+blocklist_file = "blocklist.txt"
+
+[zones]
+"printer.home" = "192.168.1.50"
+"nas.home" = "192.168.1.51"

@@ -36,3 +36,12 @@ pub enum ServerError {
     #[error("no glue found")]
     NoGlue,
 }
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("could not read config file: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("invalid config: {0}")]
+    Parse(#[from] toml::de::Error),
+}

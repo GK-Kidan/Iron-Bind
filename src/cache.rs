@@ -71,4 +71,22 @@ impl Cache {
         self.hits.fetch_add(1, Ordering::Relaxed);
         Some(records)
     }
+    pub fn stats(&self) -> (u64, u64) {
+        (
+            self.hits.load(Ordering::Relaxed),
+            self.misses.load(Ordering::Relaxed),
+        )
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.read().unwrap().len()
+    }
+
+    pub fn purge(&self) -> usize {
+        let now = Instant::now();
+        let mut map = self.entries.write().unwrap();
+        let before = map.len();
+        map.retain(|_, e| e.expires > now);
+        before - map.len()
+    }
 }

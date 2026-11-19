@@ -94,7 +94,11 @@ impl<'a> PacketBuffer<'a> {
                 pos,
                 len: self.buf.len(),
             })?;
-            labels.push(String::from_utf8(slice.to_vec()).map_err(|_| ParseError::InvalidLabel)?);
+            labels.push(
+                String::from_utf8(slice.to_vec())
+                    .map_err(|_| ParseError::InvalidLabel)?
+                    .to_lowercase(),
+            );
             pos = end;
         }
     }

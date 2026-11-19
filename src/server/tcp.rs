@@ -6,12 +6,10 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use crate::cache::Cache;
 use crate::error::ServerError;
-use crate::resolver::Resolver;
-use crate::server::handle_query;
+use crate::server::udp::Server;
 
-pub fn run(port: u16, cache: Arc<Cache>, resolver: Arc<dyn Resolver>) -> Result<(), ServerError> {
+pub fn run(port: u16, server: Arc<Server>) -> Result<(), ServerError> {
     let listener = TcpListener::bind(("0.0.0.0", port))?;
 
     for stream in listener.incoming() {
@@ -23,11 +21,10 @@ pub fn run(port: u16, cache: Arc<Cache>, resolver: Arc<dyn Resolver>) -> Result<
             }
         };
 
-        let cache = Arc::clone(&cache);
-        let resolver = Arc::clone(&resolver);
+        let server = Arc::clone(&server);
 
         thread::spawn(move || {
-            if let Err(e) = handle_conn(stream, &cache, &*resolver) {
+            if let Err(e) = handle_conn(stream, &server) {
                 eprintln!("tcp connection failed: {e}");
             }
         });
@@ -35,11 +32,7 @@ pub fn run(port: u16, cache: Arc<Cache>, resolver: Arc<dyn Resolver>) -> Result<
     Ok(())
 }
 
-fn handle_conn(
-    mut stream: TcpStream,
-    cache: &Cache,
-    resolver: &dyn Resolver,
-) -> Result<(), ServerError> {
+fn handle_conn(mut stream: TcpStream, server: &Server) -> Result<(), ServerError> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
 
     let mut len_buf = [0u8; 2];
@@ -49,7 +42,7 @@ fn handle_conn(
     let mut data = vec![0u8; len];
     stream.read_exact(&mut data)?;
 
-    let response = handle_query(&data, cache, resolver, false)?;
+    let response = server.handle_query(&data, false)?;
 
     stream.write_all(&(response.len() as u16).to_be_bytes())?;
     stream.write_all(&response)?;

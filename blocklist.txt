@@ -1,0 +1,15 @@
+# Iron-Bind test blocklist
+# Lines starting with # are comments and should be skipped.
+# Blank lines should be skipped too.
+
+# --- plain domain-per-line format ---
+tracker.example.com
+ads.example.net
+
+# --- hosts-file format (the usual published format) ---
+0.0.0.0 doubleclick.net
+0.0.0.0 analytics.example.org
+
+# --- whitespace and case, to exercise trim() and to_lowercase() ---
+   padded.example.com   
+MiXeDcAsE.example.com
