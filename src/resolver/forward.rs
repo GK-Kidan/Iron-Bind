@@ -53,7 +53,7 @@ impl Resolver for Forwarder {
     }
 }
 
-pub(crate) fn build_query(question: &Question, recursion_desired: bool) -> (Message, u16) {
+pub fn build_query(question: &Question, recursion_desired: bool) -> (Message, u16) {
     let id = rand::random::<u16>();
 
     let opt = Record::Unknown {

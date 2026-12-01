@@ -19,7 +19,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let blocklist = iron_bind::config::load_blocklist(&config)?;
-    println!("loaded {} blocklist entries", blocklist.len());
+    tracing::info!("loaded {} blocklist entries", blocklist.len());
+
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
 
     let server = Arc::new(Server {
         config,
@@ -34,7 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             thread::sleep(Duration::from_secs(60));
             let dropped = c.cache.purge();
             if dropped > 0 {
-                println!("purged {dropped} expired cache entries");
+                tracing::debug!("purged {dropped} expired cache entries");
             }
         }
     });
@@ -42,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let s = Arc::clone(&server);
     thread::spawn(move || {
         if let Err(e) = iron_bind::server::tcp::run(port, s) {
-            eprintln!("tcp server died: {e}");
+            tracing::warn!("tcp server died: {e}");
         }
     });
 
